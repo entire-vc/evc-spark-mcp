@@ -173,10 +173,6 @@ npm run inspect
 | **OpenClaw Skill** | AI agent ↔ vault access | [repo](https://github.com/entire-vc/evc-team-relay-openclaw-skill) |
 | **Spark MCP** ← you are here | MCP server for Spark catalog | this repo |
 
-<a href="https://glama.ai/mcp/servers/entire-vc/evc-spark-mcp">
-  <img width="380" height="200" src="https://glama.ai/mcp/servers/entire-vc/evc-spark-mcp/badge" alt="evc-spark-mcp MCP server" />
-</a>
-
 ## Community
 
 - 🌐 [entire.vc](https://entire.vc)
@@ -191,6 +187,11 @@ npm run inspect
 
 [![MCP Badge](https://lobehub.com/badge/mcp/entire-vc-evc-spark-mcp)](https://lobehub.com/mcp/entire-vc-evc-spark-mcp)
 [![Glama](https://img.shields.io/badge/Glama-listed-1F2937)](https://glama.ai/mcp/servers/entire-vc/evc-spark-mcp)
+[![MCP Index](https://boternity.com/mcp-index/badge.svg?name=io.github.entire-vc%2Fspark)](https://boternity.com/mcp-index/server?name=io.github.entire-vc%2Fspark)
+
+<a href="https://glama.ai/mcp/servers/entire-vc/evc-spark-mcp">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/entire-vc/evc-spark-mcp/badge" alt="evc-spark-mcp MCP server" />
+</a>
 
 </details>
 
