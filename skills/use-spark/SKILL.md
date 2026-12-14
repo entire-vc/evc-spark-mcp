@@ -29,9 +29,10 @@ simple questions that need no reusable asset.
 
 Do not report success just because content was fetched. If no receipt was returned,
 do not invent an `application_id` or submit a report against a different asset.
-Report fields are shown to the asset author: exclude credentials, client data,
-private paths, emails, and token-bearing URLs. Updating an existing report uses
-the same `application_id`.
+Report fields are published on the asset's public page on spark.entire.vc, visible to
+any visitor: exclude credentials, client data, private paths, emails, and token-bearing
+URLs. Your identity is never shown on that page. Updating an existing report uses the
+same `application_id`.
 
 Link the chosen Spark asset in the user-facing result and explain any material
 adaptations. If the server is unavailable, say so and continue with available

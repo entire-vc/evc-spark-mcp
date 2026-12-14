@@ -79,6 +79,15 @@ describe("sparkApi", () => {
     );
   });
 
+  it("unwraps FastAPI nested detail on 401", async () => {
+    mockFetch(() =>
+      jsonResponse({ detail: { error: "invalid_api_key", signup_url: "https://spark.test/create" } }, 401)
+    );
+    await expect(sparkApi(TEST_CFG, "/x")).rejects.toThrow(
+      "Spark API key invalid. Get your key: https://spark.test/create"
+    );
+  });
+
   it("falls back to the default signup URL when 401 carries no body", async () => {
     mockFetch(() => new Response("nope", { status: 401 }));
     await expect(sparkApi(TEST_CFG, "/x")).rejects.toThrow(
@@ -95,9 +104,68 @@ describe("sparkApi", () => {
     );
   });
 
+  it("unwraps FastAPI nested detail on authed 429", async () => {
+    mockFetch(() =>
+      jsonResponse(
+        {
+          detail: {
+            error: "daily_limit_exceeded",
+            limit: 1000,
+            reset_at: "2026-12-14T00:00:00+00:00",
+            topup_url: "https://spark.test/wallet",
+          },
+        },
+        429
+      )
+    );
+    await expect(sparkApi(KEYED_CFG, "/x")).rejects.toThrow(
+      "Daily limit reached (1000 assets/day). Resets at 2026-12-14T00:00:00+00:00. Top up: https://spark.test/wallet"
+    );
+  });
+
+  it("unwraps FastAPI nested detail on anonymous 429 with signup_url", async () => {
+    mockFetch(() =>
+      jsonResponse(
+        {
+          detail: {
+            error: "daily_limit_exceeded",
+            limit: 100,
+            reset_at: "2026-12-14T00:00:00+00:00",
+            signup_url: "https://spark.test/create",
+          },
+        },
+        429
+      )
+    );
+    await expect(sparkApi(TEST_CFG, "/x")).rejects.toThrow(
+      "Daily limit reached (100 assets/day). Resets at 2026-12-14T00:00:00+00:00. Get an API key for higher limits: https://spark.test/create"
+    );
+  });
+
+  it("formats slowapi 429 without reset_at cleanly and without undefined", async () => {
+    mockFetch(() => jsonResponse({ error: "Rate limit exceeded: 60 per 1 minute" }, 429));
+    await expect(sparkApi(TEST_CFG, "/x")).rejects.toThrow("Rate limit exceeded. Try again later.");
+
+    mockFetch(() => new Response("Rate limit exceeded", { status: 429 }));
+    const err = await sparkApi(TEST_CFG, "/x").catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe("Rate limit exceeded. Try again later.");
+    expect((err as Error).message).not.toContain("undefined");
+  });
+
   it("surfaces the response body on a generic non-ok status", async () => {
     mockFetch(() => new Response("boom", { status: 500 }));
     await expect(sparkApi(TEST_CFG, "/x")).rejects.toThrow("Spark API 500: boom");
+  });
+
+  it("handles JSON null bodies on 401 and 429 without throwing TypeError", async () => {
+    mockFetch(() => jsonResponse(null, 401));
+    await expect(sparkApi(TEST_CFG, "/x")).rejects.toThrow(
+      "Get your key: https://spark.entire.vc/create"
+    );
+
+    mockFetch(() => jsonResponse(null, 429));
+    await expect(sparkApi(TEST_CFG, "/x")).rejects.toThrow("Rate limit exceeded. Try again later.");
   });
 });
 
