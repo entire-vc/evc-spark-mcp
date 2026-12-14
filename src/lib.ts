@@ -159,6 +159,14 @@ export function authHeaders(cfg: SparkConfig): Record<string, string> {
   return h;
 }
 
+async function parseErrorDetail(res: Response): Promise<Record<string, unknown>> {
+  const raw: unknown = await res.json().catch(() => null);
+  const body = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return typeof body.detail === "object" && body.detail !== null
+    ? (body.detail as Record<string, unknown>)
+    : body;
+}
+
 export async function sparkApi<T = unknown>(
   cfg: SparkConfig,
   path: string,
@@ -177,19 +185,31 @@ export async function sparkApi<T = unknown>(
   );
 
   if (res.status === 401) {
-    const body = (await res.json().catch(() => ({}))) as Record<string, string>;
-    throw new Error(
-      `Spark API key invalid. Get your key: ${body.signup_url || "https://spark.entire.vc/create"}`
-    );
+    const detail = await parseErrorDetail(res);
+    const signupUrl =
+      typeof detail.signup_url === "string" && detail.signup_url
+        ? detail.signup_url
+        : "https://spark.entire.vc/create";
+    throw new Error(`Spark API key invalid. Get your key: ${signupUrl}`);
   }
   if (res.status === 402) {
     throw new Error("This is a paid asset and your account has not purchased it: https://spark.entire.vc");
   }
   if (res.status === 429) {
-    const body = (await res.json().catch(() => ({}))) as Record<string, string>;
-    throw new Error(
-      `Daily limit reached (100 assets/day). Resets at ${body.reset_at}. Top up: ${body.topup_url || "https://spark.entire.vc"}`
-    );
+    const detail = await parseErrorDetail(res);
+    if (typeof detail.reset_at !== "string" || !detail.reset_at) {
+      throw new Error("Rate limit exceeded. Try again later.");
+    }
+    const limit = detail.limit ?? 100;
+    const parts = [`Daily limit reached (${limit} assets/day). Resets at ${detail.reset_at}.`];
+    if (typeof detail.topup_url === "string" && detail.topup_url) {
+      parts.push(`Top up: ${detail.topup_url}`);
+    } else if (typeof detail.signup_url === "string" && detail.signup_url) {
+      parts.push(`Get an API key for higher limits: ${detail.signup_url}`);
+    } else {
+      parts.push("Top up: https://spark.entire.vc");
+    }
+    throw new Error(parts.join(" "));
   }
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);

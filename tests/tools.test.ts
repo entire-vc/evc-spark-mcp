@@ -51,6 +51,7 @@ describe("tool registration", () => {
 
   it("exposes exactly the seven documented tools", async () => {
     const c = await connect();
+    expect(c.getServerVersion()?.version).toBe("1.3.0");
     const { tools } = await c.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       "get_api_key_info",
@@ -190,12 +191,65 @@ describe("search_assets", () => {
     expect(text(res)).toContain("Resets at 2026-07-11T00:00:00Z");
   });
 
+  it("surfaces nested FastAPI 429 (authed and anonymous) and slowapi 429 to the client", async () => {
+    mockFetch(() =>
+      jsonResponse(
+        {
+          detail: {
+            error: "daily_limit_exceeded",
+            limit: 1000,
+            reset_at: "2026-12-14T00:00:00+00:00",
+            topup_url: "https://spark.test/wallet",
+          },
+        },
+        429
+      )
+    );
+    const keyed = await connect(KEYED_CFG);
+    const authed429 = await keyed.callTool({ name: "search_assets", arguments: { query: "x" } });
+    expect(authed429.isError).toBe(true);
+    expect(text(authed429)).toContain("Daily limit reached (1000 assets/day)");
+    expect(text(authed429)).toContain("Top up: https://spark.test/wallet");
+
+    mockFetch(() =>
+      jsonResponse(
+        {
+          detail: {
+            error: "daily_limit_exceeded",
+            limit: 100,
+            reset_at: "2026-12-14T00:00:00+00:00",
+            signup_url: "https://spark.test/create",
+          },
+        },
+        429
+      )
+    );
+    const anon = await connect(TEST_CFG);
+    const anon429 = await anon.callTool({ name: "search_assets", arguments: { query: "x" } });
+    expect(anon429.isError).toBe(true);
+    expect(text(anon429)).toContain("Daily limit reached (100 assets/day)");
+    expect(text(anon429)).toContain("https://spark.test/create");
+
+    mockFetch(() => jsonResponse({ error: "Rate limit exceeded: 60 per 1 minute" }, 429));
+    const slow429 = await anon.callTool({ name: "search_assets", arguments: { query: "x" } });
+    expect(slow429.isError).toBe(true);
+    expect(text(slow429)).toContain("Rate limit exceeded. Try again later.");
+    expect(text(slow429)).not.toContain("undefined");
+  });
+
   it("surfaces a 401 invalid-key error to the client", async () => {
     mockFetch(() => jsonResponse({ signup_url: "https://spark.test/create" }, 401));
     const c = await connect(KEYED_CFG);
     const res = await c.callTool({ name: "search_assets", arguments: { query: "x" } });
     expect(res.isError).toBe(true);
     expect(text(res)).toContain("Spark API key invalid");
+
+    mockFetch(() =>
+      jsonResponse({ detail: { error: "invalid_api_key", signup_url: "https://spark.test/custom-create" } }, 401)
+    );
+    const nested = await c.callTool({ name: "search_assets", arguments: { query: "x" } });
+    expect(nested.isError).toBe(true);
+    expect(text(nested)).toContain("Spark API key invalid. Get your key: https://spark.test/custom-create");
   });
 
   it("rejects a missing query via zod validation without calling the API", async () => {
@@ -409,9 +463,10 @@ describe("get_api_key_info", () => {
 
 describe("report_outcome", () => {
   const APPROVED_NOTICE =
-    "Fields `task`, `note`, `changed_what`, `failed_at`, `expected`, `got` are shown to the " +
-    "asset's author. Do not include client data, private paths, keys, emails or URLs with " +
-    "tokens. Your identity is never shown to the author.";
+    "Fields `task`, `note`, `changed_what`, `failed_at`, `expected`, `got` are published on " +
+    "the asset's public page on spark.entire.vc, visible to any visitor. Do not include client " +
+    "data, private paths, keys, emails or URLs with tokens. Your identity is never shown on " +
+    "that page.";
   const report = {
     application_id: "01M2JFTQ7ZYPXWF7J36X4MGX6G",
     result: "broke",

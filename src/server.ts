@@ -26,7 +26,7 @@ import {
 } from "./lib.js";
 
 export const SERVER_NAME = "spark-mcp";
-export const SERVER_VERSION = "1.2.0";
+export const SERVER_VERSION = "1.3.0";
 
 const OUTCOME_RESULTS = [
   "applied_as_is",
@@ -35,12 +35,13 @@ const OUTCOME_RESULTS = [
   "not_applicable",
 ] as const;
 
-// Approved verbatim on #0f9f6735 item 2 (15.09.2026). Identical to PRIVACY_NOTICE in the
-// hosted server (backend/app/services/outcome_reports.py) — the two servers drifted once.
+// Approved verbatim on #0f9f6735 item 2 (15.09.2026) with the #f4edbb71 correction (24.09.2026).
+// Identical to PRIVACY_NOTICE in the hosted server (backend/app/services/outcome_reports.py).
 export const PRIVACY_NOTICE =
-  "Fields `task`, `note`, `changed_what`, `failed_at`, `expected`, `got` are shown to " +
-  "the asset's author. Do not include client data, private paths, keys, emails or URLs " +
-  "with tokens. Your identity is never shown to the author.";
+  "Fields `task`, `note`, `changed_what`, `failed_at`, `expected`, `got` are published on " +
+  "the asset's public page on spark.entire.vc, visible to any visitor. Do not include client " +
+  "data, private paths, keys, emails or URLs with tokens. Your identity is never shown on " +
+  "that page.";
 
 export const REPORT_OUTCOME_DESCRIPTION =
   "Report what happened when you applied an asset you fetched with get_asset_content. " +

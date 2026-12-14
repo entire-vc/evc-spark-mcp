@@ -1,6 +1,6 @@
 {
   "name": "evc-spark-mcp",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "MCP server for Spark AI Assets Marketplace — search and discover agents, skills, prompts, and MCP connectors",
   "type": "module",
   "bin": {
@@ -50,10 +50,13 @@
     "vitest": "^5.0.3"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "overrides": {
     "express-rate-limit": ">=8.2.2",
-    "body-parser": "^2.4.0"
+    "body-parser": "^2.4.0",
+    "hono": "^4.13.18",
+    "@hono/node-server": "^2.1.6",
+    "cross-spawn": "^7.1.2"
   }
 }
