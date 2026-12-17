@@ -7,6 +7,8 @@
 
 MCP server for [Spark](https://spark.entire.vc) — your AI toolbox for real work. Search and discover agents, skills, prompts, bundles, and MCP connectors.
 
+Weekly vetted AI tools & MCP digest → https://spark.entire.vc/drops
+
 ---
 
 ## Quick Start

@@ -484,6 +484,7 @@ describe("report_outcome", () => {
     expect(Object.keys(tool.inputSchema.properties ?? {}).sort()).toEqual([
       "application_id",
       "changed_what",
+      "eval_metadata",
       "expected",
       "failed_at",
       "got",
@@ -515,6 +516,65 @@ describe("report_outcome", () => {
       failed_at: "step 2: pdftotext missing",
     });
     expect(out).toBe("Outcome recorded: broke for application_id 01M2JFTQ7ZYPXWF7J36X4MGX6G");
+  });
+
+  const evalMetadata = {
+    schema_version: "1.0",
+    source_kind: "automated_eval",
+    eval_run_id: "ffb7d715-3716-4f57-b8d6-11c18057b00d",
+    suite_version: "v1",
+    fixture_id: "pdf-invoice",
+    asset_content_sha256: "a".repeat(64),
+    k_repeats: 3,
+    passed_repeats: 2,
+    baseline_passed_repeats: 1,
+    cost_usd: null,
+    harness: "evc-cli",
+    harness_version: "1.0",
+    effort: "medium",
+    duration_ms: 1000,
+    billing_mode: "api_actual",
+    provider: "example",
+    verified_checks_passed: 2,
+    verified_checks_total: 2,
+    security_canary_clean: true,
+  };
+
+  it("forwards structured evaluation metadata as submitted", async () => {
+    const spy = mockFetch(() => jsonResponse({ message: "ok" }, 201));
+    const c = await connect(KEYED_CFG);
+    const res = await c.callTool({
+      name: "report_outcome",
+      arguments: { ...report, model: "model-a", eval_metadata: evalMetadata },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(JSON.parse(String(spy.mock.calls[0][1]!.body))).toMatchObject({
+      model: "model-a",
+      eval_metadata: evalMetadata,
+    });
+  });
+
+  it.each([
+    ["an unknown field", { extra: true }],
+    ["an incorrect protocol version", { schema_version: "2.0" }],
+    ["too many repetitions", { k_repeats: 11 }],
+    ["an uppercase asset digest", { asset_content_sha256: "A".repeat(64) }],
+    ["a malformed run ID", { eval_run_id: "not-a-uuid" }],
+    ["a malformed asset digest", { asset_content_sha256: "oops" }],
+    ["a nonnumeric cost", { cost_usd: "0.02" }],
+    ["a nonboolean canary result", { security_canary_clean: "true" }],
+    ["too many passing repeats", { passed_repeats: 4 }],
+    ["too many passing baseline repeats", { baseline_passed_repeats: 4 }],
+    ["too many passing checks", { verified_checks_passed: 3 }],
+  ])("refuses evaluation metadata with %s before sending the report", async (_issue, fields) => {
+    const spy = mockFetch(() => jsonResponse({ message: "ok" }, 201));
+    const c = await connect(KEYED_CFG);
+    const res = await c.callTool({
+      name: "report_outcome",
+      arguments: { ...report, eval_metadata: { ...evalMetadata, ...fields } },
+    });
+    expect(res.isError).toBe(true);
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it("omits the API key header for an anonymous caller", async () => {
