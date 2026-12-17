@@ -35,6 +35,37 @@ const OUTCOME_RESULTS = [
   "not_applicable",
 ] as const;
 
+const evalShortText = z.string().min(1).max(64);
+const evalCount = z.int().nonnegative();
+const evalMetadata = z.strictObject({
+  schema_version: z.literal("1.0"),
+  source_kind: z.literal("automated_eval"),
+  eval_run_id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
+  suite_version: evalShortText,
+  fixture_id: z.string().min(1).max(80),
+  asset_content_sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  k_repeats: z.int().min(1).max(10),
+  passed_repeats: evalCount.max(10),
+  baseline_passed_repeats: evalCount.max(10),
+  verified_checks_passed: evalCount,
+  verified_checks_total: z.int().positive(),
+  billing_mode: z.enum(["api_actual", "subscription_equiv"]),
+  provider: evalShortText,
+  security_canary_clean: z.boolean(),
+  tokens_total: evalCount.nullish(),
+  cost_usd: z.number().nonnegative().nullish(),
+  harness: evalShortText.nullish(),
+  harness_version: evalShortText.nullish(),
+  effort: z.string().min(1).max(32).nullish(),
+  duration_ms: evalCount.nullish(),
+}).refine(
+  (value) => Math.max(value.passed_repeats, value.baseline_passed_repeats) <= value.k_repeats,
+  "Pass counts must be at most k_repeats."
+).refine(
+  (value) => value.verified_checks_passed <= value.verified_checks_total,
+  "Verified checks passed must be at most verified_checks_total."
+);
+
 // Approved verbatim on #0f9f6735 item 2 (15.09.2026) with the #f4edbb71 correction (24.09.2026).
 // Identical to PRIVACY_NOTICE in the hosted server (backend/app/services/outcome_reports.py).
 export const PRIVACY_NOTICE =
@@ -341,6 +372,7 @@ export function createServer(cfg: SparkConfig): McpServer {
         .string()
         .optional()
         .describe("The model you run on, if you know it. Shown, never ranked."),
+      eval_metadata: evalMetadata.nullish().describe("Structured results submitted with an EVC Eval key."),
     },
     async ({ application_id, ...report }) => {
       const res = await fetch(
